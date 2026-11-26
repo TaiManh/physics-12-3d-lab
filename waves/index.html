@@ -1,0 +1,726 @@
+﻿<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <title>Phòng Thí Nghiệm Ảo 3D — Sóng Cơ, Sóng Dừng, Giao Thoa & Sóng Điện Từ</title>
+  <link rel="manifest" href="../manifest.json" />
+  <link rel="icon" type="image/svg+xml" href="../icon.svg" />
+  <link rel="stylesheet" href="css/styles.css" />
+  <link rel="stylesheet" href="../shared/mobile.css" />
+</head>
+<body>
+  <!-- 3D WebGL Viewport -->
+  <div id="viewport-container">
+    <canvas id="webgl-canvas"></canvas>
+    <div id="labels-layer"></div>
+    <div id="interaction-hint">
+      <span>🖱️ Chuột trái: Xoay 3D</span>
+      <span>•</span>
+      <span>Con lăn: Thu phóng</span>
+      <span>•</span>
+      <span>Kéo thả <b>Đầu dò M</b> hoặc <b>Thước đo A–B</b> trực tiếp trong không gian</span>
+    </div>
+  </div>
+
+  <!-- Top Global Bar -->
+  <header id="top-bar">
+    <div class="brand-block">
+      <div class="brand-dot"></div>
+      <div>
+        <div class="brand-title">WaveLab 3D</div>
+        <div class="brand-sub">Phòng thí nghiệm Sóng 3D</div>
+      </div>
+    </div>
+
+    <!-- Experiment Switcher (5 Modes) -->
+    <nav class="mode-tabs" aria-label="Chọn thí nghiệm">
+      <button class="mode-tab active" data-mode="water" title="Sóng trên mặt chất lỏng (Phím 1)">
+        <span class="tab-icon">🌊</span>
+        <span>Mặt nước</span>
+      </button>
+      <button class="mode-tab" data-mode="sound" title="Giao thoa sóng âm 3D (Phím 2)">
+        <span class="tab-icon">🔊</span>
+        <span>Sóng âm</span>
+      </button>
+      <button class="mode-tab" data-mode="light" title="Giao thoa ánh sáng Y-âng (Phím 3)">
+        <span class="tab-icon">🌈</span>
+        <span>Ánh sáng</span>
+      </button>
+      <button class="mode-tab" data-mode="standing" title="Sóng dừng trên sợi dây & Âm thoa (Phím 4)">
+        <span class="tab-icon">🎸</span>
+        <span>Sóng dừng</span>
+      </button>
+      <button class="mode-tab" data-mode="emwave" title="Sóng điện từ & Phân cực 3D (Phím 5)">
+        <span class="tab-icon">📡</span>
+        <span>Điện từ</span>
+      </button>
+    </nav>
+
+    <!-- Time & Speed Controls -->
+    <div class="toolbar-group">
+      <button id="btn-play" class="tool-btn primary" title="Tạm dừng / Tiếp tục (Space)">
+        <span id="play-icon">⏸</span>
+        <span id="play-label">Đang chạy</span>
+      </button>
+      <button id="btn-step" class="tool-btn icon-only" title="Nhích từng bước thời gian (+1/60s)">⏭</button>
+      <div class="segmented-mini" title="Tốc độ thời gian mô phỏng">
+        <button class="speed-btn" data-speed="0.1">0.1x</button>
+        <button class="speed-btn" data-speed="0.25">0.25x</button>
+        <button class="speed-btn" data-speed="0.5">0.5x</button>
+        <button class="speed-btn active" data-speed="1">1x</button>
+      </div>
+    </div>
+
+    <!-- Camera Presets & Virtual Tools -->
+    <div class="toolbar-group">
+      <div class="segmented-mini" title="Góc nhìn Camera">
+        <button class="cam-btn active" data-cam="perspective">3D Tự do</button>
+        <button class="cam-btn" data-cam="top">Trên xuống</button>
+        <button class="cam-btn" data-cam="front" id="btn-cam-front">Góc nghiêng</button>
+      </div>
+      <button id="btn-toggle-probe" class="tool-btn active" title="Bật/Tắt Đầu dò / Micro 3D">
+        📍 Đầu dò M
+      </button>
+      <button id="btn-toggle-ruler" class="tool-btn" title="Bật/Tắt Thước đo khoảng cách A–B">
+        📏 Thước đo
+      </button>
+      <button id="btn-reset" class="tool-btn icon-only" title="Đặt lại thông số mặc định (R)">↺</button>
+      <button id="btn-toggle-panel" class="tool-btn icon-only" title="Ẩn/Hiện bảng điều khiển">☰</button>
+    </div>
+  </header>
+
+  <!-- Right Physics Control Panel -->
+  <aside id="control-panel">
+    <div class="panel-header">
+      <div>
+        <h2 id="panel-mode-title">Sóng trên mặt chất lỏng</h2>
+        <p id="panel-mode-desc">Khay sóng 3D với hai nguồn kết hợp S₁, S₂</p>
+      </div>
+    </div>
+
+    <!-- Quick Presets -->
+    <div class="preset-section">
+      <div class="section-label">Kịch bản mẫu nhanh</div>
+      <div id="preset-list" class="preset-chips"></div>
+    </div>
+
+    <div class="panel-scroll">
+      <!-- ==================== 1. WATER CONTROLS ==================== -->
+      <div id="controls-water" class="mode-controls">
+        <div class="derived-banner">
+          <div class="derived-item">
+            <span class="derived-label">Bước sóng λ = v / f</span>
+            <strong id="water-derived-lambda">3.00 cm</strong>
+          </div>
+          <div class="derived-item">
+            <span class="derived-label">Số cực đại trên S₁S₂</span>
+            <strong id="water-derived-maxima">7 cực đại</strong>
+          </div>
+        </div>
+
+        <div class="control-section">
+          <div class="section-label">Thông số nguồn & Môi trường</div>
+
+          <div class="control-row">
+            <div class="row-top">
+              <label for="water-freq">Tần số nguồn (f)</label>
+              <span class="val-badge"><span id="val-water-freq">4.0</span> Hz</span>
+            </div>
+            <input type="range" id="water-freq" min="1.0" max="10.0" step="0.1" value="4.0" />
+          </div>
+
+          <div class="control-row">
+            <div class="row-top">
+              <label for="water-speed">Tốc độ truyền sóng (v)</label>
+              <span class="val-badge"><span id="val-water-speed">12.0</span> cm/s</span>
+            </div>
+            <input type="range" id="water-speed" min="6.0" max="28.0" step="0.5" value="12.0" />
+          </div>
+
+          <div class="control-row">
+            <div class="row-top">
+              <label for="water-dist">Khoảng cách 2 nguồn (d)</label>
+              <span class="val-badge"><span id="val-water-dist">10.0</span> cm</span>
+            </div>
+            <input type="range" id="water-dist" min="2.0" max="20.0" step="0.2" value="10.0" />
+          </div>
+
+          <div class="control-row">
+            <div class="row-top">
+              <label for="water-phase">Độ lệch pha Δφ (φ₂ − φ₁)</label>
+              <span class="val-badge"><span id="val-water-phase">0</span>°</span>
+            </div>
+            <input type="range" id="water-phase" min="0" max="360" step="5" value="0" />
+            <div class="quick-pills">
+              <button class="mini-pill" data-target="water-phase" data-val="0">Cùng pha (0°)</button>
+              <button class="mini-pill" data-target="water-phase" data-val="90">Vuông pha (90°)</button>
+              <button class="mini-pill" data-target="water-phase" data-val="180">Ngược pha (180°)</button>
+            </div>
+          </div>
+
+          <div class="dual-grid">
+            <div class="control-row">
+              <div class="row-top">
+                <label for="water-amp1">Biên độ A₁</label>
+                <span class="val-badge"><span id="val-water-amp1">5.0</span> mm</span>
+              </div>
+              <input type="range" id="water-amp1" min="0" max="10" step="0.5" value="5.0" />
+            </div>
+            <div class="control-row">
+              <div class="row-top">
+                <label for="water-amp2">Biên độ A₂</label>
+                <span class="val-badge"><span id="val-water-amp2">5.0</span> mm</span>
+              </div>
+              <input type="range" id="water-amp2" min="0" max="10" step="0.5" value="5.0" />
+            </div>
+          </div>
+        </div>
+
+        <div class="control-section">
+          <div class="section-label">Hiển thị & Phân tích 3D</div>
+
+          <label class="toggle-row">
+            <input type="checkbox" id="water-damping" />
+            <span>Suy giảm biên độ theo khoảng cách (1/√r)</span>
+          </label>
+
+          <label class="toggle-row">
+            <input type="checkbox" id="water-hyperbola" checked />
+            <span>Hiện đường Hyperbol Cực đại (nét liền) / Cực tiểu (đứt)</span>
+          </label>
+
+          <label class="toggle-row">
+            <input type="checkbox" id="water-cross-section" />
+            <span>Bật mặt cắt ngang biên độ sóng 3D</span>
+          </label>
+
+          <div id="water-slice-wrap" class="control-row hidden">
+            <div class="row-top">
+              <label for="water-slice-z">Vị trí mặt cắt (z)</label>
+              <span class="val-badge"><span id="val-water-slice-z">4.5</span> cm</span>
+            </div>
+            <input type="range" id="water-slice-z" min="-12.0" max="12.0" step="0.2" value="4.5" />
+          </div>
+
+          <div class="control-row">
+            <div class="row-top">
+              <label for="water-palette">Chế độ màu mặt chất lỏng</label>
+            </div>
+            <select id="water-palette" class="select-input">
+              <option value="ocean">Mặt nước Đại dương phản xạ 3D</option>
+              <option value="shadowgraph">Khay sóng Quang học (Sáng - Tối)</option>
+              <option value="heatmap">Bản đồ nhiệt biên độ ( ±A )</option>
+            </select>
+          </div>
+        </div>
+      </div>
+
+      <!-- ==================== 2. SOUND CONTROLS ==================== -->
+      <div id="controls-sound" class="mode-controls hidden">
+        <div class="derived-banner">
+          <div class="derived-item">
+            <span class="derived-label">Bước sóng âm λ = v / f</span>
+            <strong id="sound-derived-lambda">1.00 m</strong>
+          </div>
+          <div class="derived-item">
+            <span class="derived-label">Vận tốc truyền âm v</span>
+            <strong id="sound-derived-speed">343 m/s</strong>
+          </div>
+        </div>
+
+        <div class="control-section audio-highlight-box">
+          <div class="audio-top-row">
+            <div>
+              <div class="audio-box-title">🎧 Nghe âm thanh thật tại Micro M</div>
+              <div class="audio-box-sub">Di chuyển Micro 3D để nghe cực đại / triệt tiêu</div>
+            </div>
+            <button id="btn-sound-audio" class="audio-toggle-btn">🔇 Đang tắt tiếng</button>
+          </div>
+          <div class="control-row compact">
+            <div class="row-top">
+              <label for="sound-volume">Âm lượng loa máy tính</label>
+              <span class="val-badge"><span id="val-sound-volume">55</span>%</span>
+            </div>
+            <input type="range" id="sound-volume" min="0" max="100" step="1" value="55" />
+          </div>
+          <div class="meter-wrap">
+            <span class="meter-label">Cường độ thu tại Micro:</span>
+            <div class="meter-track">
+              <div id="sound-mic-meter" class="meter-fill" style="width: 50%"></div>
+            </div>
+            <span id="sound-mic-percent" class="meter-pct">100%</span>
+          </div>
+        </div>
+
+        <div class="control-section">
+          <div class="section-label">Thông số sóng âm & Môi trường</div>
+
+          <div class="control-row">
+            <div class="row-top">
+              <label for="sound-freq">Tần số âm (f)</label>
+              <span class="val-badge"><span id="val-sound-freq">343</span> Hz</span>
+            </div>
+            <input type="range" id="sound-freq" min="150" max="900" step="1" value="343" />
+          </div>
+
+          <div class="control-row">
+            <div class="row-top">
+              <label for="sound-medium">Môi trường truyền âm</label>
+            </div>
+            <select id="sound-medium" class="select-input">
+              <option value="343">Không khí ở 20°C (v = 343 m/s)</option>
+              <option value="331">Không khí lạnh 0°C (v = 331 m/s)</option>
+              <option value="355">Không khí nóng 40°C (v = 355 m/s)</option>
+              <option value="1007">Khí Heli - He (v = 1007 m/s)</option>
+              <option value="1480">Môi trường Nước (v = 1480 m/s)</option>
+            </select>
+          </div>
+
+          <div class="control-row">
+            <div class="row-top">
+              <label for="sound-dist">Khoảng cách 2 loa (d)</label>
+              <span class="val-badge"><span id="val-sound-dist">2.5</span> m</span>
+            </div>
+            <input type="range" id="sound-dist" min="0.4" max="5.0" step="0.1" value="2.5" />
+          </div>
+
+          <div class="control-row">
+            <div class="row-top">
+              <label for="sound-phase">Độ lệch pha 2 loa (Δφ)</label>
+              <span class="val-badge"><span id="val-sound-phase">0</span>°</span>
+            </div>
+            <input type="range" id="sound-phase" min="0" max="360" step="5" value="0" />
+            <div class="quick-pills">
+              <button class="mini-pill" data-target="sound-phase" data-val="0">Cùng pha (0°)</button>
+              <button class="mini-pill" data-target="sound-phase" data-val="90">Lệch 90°</button>
+              <button class="mini-pill" data-target="sound-phase" data-val="180">Đảo pha ANC (180°)</button>
+            </div>
+          </div>
+
+          <div class="dual-grid">
+            <div class="control-row">
+              <div class="row-top">
+                <label for="sound-amp1">Công suất Loa 1</label>
+                <span class="val-badge"><span id="val-sound-amp1">100</span>%</span>
+              </div>
+              <input type="range" id="sound-amp1" min="0" max="100" step="5" value="100" />
+            </div>
+            <div class="control-row">
+              <div class="row-top">
+                <label for="sound-amp2">Công suất Loa 2</label>
+                <span class="val-badge"><span id="val-sound-amp2">100</span>%</span>
+              </div>
+              <input type="range" id="sound-amp2" min="0" max="100" step="5" value="100" />
+            </div>
+          </div>
+        </div>
+
+        <div class="control-section">
+          <div class="section-label">Biểu diễn không gian 3D</div>
+
+          <div class="control-row">
+            <div class="row-top">
+              <label for="sound-view-mode">Kiểu trực quan hóa trường âm</label>
+            </div>
+            <select id="sound-view-mode" class="select-input">
+              <option value="both">Kết hợp: Đám mây hạt 3D + Mặt cắt áp suất</option>
+              <option value="particles">Chỉ đám mây hạt không khí dao động dọc 3D</option>
+              <option value="slice">Chỉ mặt cắt bản đồ áp suất 2D trong 3D</option>
+            </select>
+          </div>
+
+          <div class="control-row" id="sound-slice-wrap">
+            <div class="row-top">
+              <label for="sound-slice-y">Độ cao mặt cắt áp suất (y)</label>
+              <span class="val-badge"><span id="val-sound-slice-y">-0.35</span> m</span>
+            </div>
+            <input type="range" id="sound-slice-y" min="-1.2" max="1.2" step="0.05" value="-0.35" />
+          </div>
+
+          <label class="toggle-row">
+            <input type="checkbox" id="sound-hyperbola" checked />
+            <span>Hiện đường cực đại / cực tiểu trên mặt cắt</span>
+          </label>
+        </div>
+      </div>
+
+      <!-- ==================== 3. LIGHT CONTROLS ==================== -->
+      <div id="controls-light" class="mode-controls hidden">
+        <div class="derived-banner">
+          <div class="derived-item">
+            <span class="derived-label">Khoảng vân i = λD / (na)</span>
+            <strong id="light-derived-fringe">1.90 mm</strong>
+          </div>
+          <div class="derived-item">
+            <span class="derived-label">Bước sóng trong MT (λ')</span>
+            <strong id="light-derived-lambda-eff">633 nm</strong>
+          </div>
+        </div>
+
+        <div class="control-section">
+          <div class="section-label">Nguồn sáng & Quang phổ</div>
+
+          <div class="control-row">
+            <div class="row-top">
+              <label for="light-source-type">Chế độ nguồn phát sáng</label>
+            </div>
+            <select id="light-source-type" class="select-input">
+              <option value="mono">Ánh sáng đơn sắc (Laser 1 bước sóng)</option>
+              <option value="dual">Hỗn hợp 2 bức xạ đơn sắc (λ₁ & λ₂ — Vân trùng)</option>
+              <option value="white">Ánh sáng trắng liên tục (380 nm – 750 nm)</option>
+            </select>
+          </div>
+
+          <div class="control-row" id="light-lambda1-wrap">
+            <div class="row-top">
+              <label for="light-lambda1">Bước sóng λ₁</label>
+              <span class="val-badge">
+                <span id="swatch-lambda1" class="color-dot"></span>
+                <span id="val-light-lambda1">633</span> nm
+              </span>
+            </div>
+            <input type="range" id="light-lambda1" class="spectrum-slider" min="380" max="750" step="1" value="633" />
+          </div>
+
+          <div class="control-row hidden" id="light-lambda2-wrap">
+            <div class="row-top">
+              <label for="light-lambda2">Bước sóng λ₂</label>
+              <span class="val-badge">
+                <span id="swatch-lambda2" class="color-dot"></span>
+                <span id="val-light-lambda2">480</span> nm
+              </span>
+            </div>
+            <input type="range" id="light-lambda2" class="spectrum-slider" min="380" max="750" step="1" value="480" />
+          </div>
+        </div>
+
+        <div class="control-section">
+          <div class="section-label">Hệ khe Y-âng & Bàn quang học 3D</div>
+
+          <div class="control-row">
+            <div class="row-top">
+              <label for="light-slit-a">Khoảng cách hai khe (a)</label>
+              <span class="val-badge"><span id="val-light-slit-a">0.50</span> mm</span>
+            </div>
+            <input type="range" id="light-slit-a" min="0.20" max="2.00" step="0.05" value="0.50" />
+          </div>
+
+          <div class="control-row">
+            <div class="row-top">
+              <label for="light-screen-d">Khoảng cách khe → màn (D)</label>
+              <span class="val-badge"><span id="val-light-screen-d">1.50</span> m</span>
+            </div>
+            <input type="range" id="light-screen-d" min="0.50" max="3.00" step="0.05" value="1.50" />
+          </div>
+
+          <div class="control-row">
+            <div class="row-top">
+              <label for="light-medium-n">Chiết suất môi trường (n)</label>
+              <span class="val-badge">n = <span id="val-light-medium-n">1.00</span></span>
+            </div>
+            <input type="range" id="light-medium-n" min="1.00" max="1.80" step="0.01" value="1.00" />
+            <div class="quick-pills">
+              <button class="mini-pill" data-target="light-medium-n" data-val="1.00">Không khí (1.00)</button>
+              <button class="mini-pill" data-target="light-medium-n" data-val="1.33">Nước (1.33)</button>
+              <button class="mini-pill" data-target="light-medium-n" data-val="1.50">Thủy tinh (1.50)</button>
+            </div>
+          </div>
+        </div>
+
+        <div class="control-section">
+          <div class="section-label">Hiệu ứng Nhiễu xạ & Hiển thị</div>
+
+          <label class="toggle-row">
+            <input type="checkbox" id="light-diffraction" checked />
+            <span>Điều biến nhiễu xạ qua bề rộng mỗi khe (sinc²)</span>
+          </label>
+
+          <div class="control-row" id="light-slit-b-wrap">
+            <div class="row-top">
+              <label for="light-slit-b">Bề rộng mỗi khe hẹp (b)</label>
+              <span class="val-badge"><span id="val-light-slit-b">80</span> μm</span>
+            </div>
+            <input type="range" id="light-slit-b" min="20" max="250" step="5" value="80" />
+          </div>
+
+          <label class="toggle-row">
+            <input type="checkbox" id="light-show-rays" checked />
+            <span>Hiển thị chùm sáng giao thoa 3D giữa khe và màn</span>
+          </label>
+        </div>
+      </div>
+
+      <!-- ==================== 4. STANDING WAVE & TUNING FORK CONTROLS ==================== -->
+      <div id="controls-standing" class="mode-controls hidden">
+        <div class="derived-banner">
+          <div class="derived-item">
+            <span class="derived-label">Vận tốc v = √(F/μ) & λ</span>
+            <strong id="standing-derived-v-lambda">40.0 m/s • 1.33 m</strong>
+          </div>
+          <div class="derived-item">
+            <span class="derived-label">Chế độ sóng dừng</span>
+            <strong id="standing-derived-harmonic">Cộng hưởng k = 3</strong>
+          </div>
+        </div>
+
+        <div class="control-section audio-highlight-box">
+          <div class="audio-top-row">
+            <div>
+              <div class="audio-box-title">🔔 Âm thanh Âm thoa cộng hưởng</div>
+              <div class="audio-box-sub">Phát âm thanh thực theo tần số âm thoa & biên độ dây</div>
+            </div>
+            <button id="btn-standing-audio" class="audio-toggle-btn">🔇 Đang tắt tiếng</button>
+          </div>
+          <div class="meter-wrap">
+            <span class="meter-label">Độ hưởng ứng cộng hưởng:</span>
+            <div class="meter-track">
+              <div id="standing-res-meter" class="meter-fill" style="width: 100%"></div>
+            </div>
+            <span id="standing-res-percent" class="meter-pct">100%</span>
+          </div>
+        </div>
+
+        <div class="control-section">
+          <div class="section-label">Âm thoa & Điều kiện biên sợi dây</div>
+
+          <div class="control-row">
+            <div class="row-top">
+              <label for="standing-boundary">Điều kiện hai đầu dây (A – B)</label>
+            </div>
+            <select id="standing-boundary" class="select-input">
+              <option value="fixed">Hai đầu cố định: L = k·(λ/2) — Đầu B qua ròng rọc</option>
+              <option value="free">Một cố định, một tự do: L = (2k+1)·(λ/4) — Khuyên trượt</option>
+            </select>
+          </div>
+
+          <div class="control-row">
+            <div class="row-top">
+              <label for="standing-freq">Tần số rung Âm thoa (f)</label>
+              <span class="val-badge"><span id="val-standing-freq">30.0</span> Hz</span>
+            </div>
+            <input type="range" id="standing-freq" min="5.0" max="80.0" step="0.5" value="30.0" />
+            <div class="quick-pills" id="standing-harmonic-pills">
+              <button class="mini-pill harmonic-snap" data-n="1">Bậc 1</button>
+              <button class="mini-pill harmonic-snap" data-n="2">Bậc 2</button>
+              <button class="mini-pill harmonic-snap" data-n="3">Bậc 3</button>
+              <button class="mini-pill harmonic-snap" data-n="4">Bậc 4</button>
+              <button class="mini-pill harmonic-snap" data-n="5">Bậc 5</button>
+            </div>
+          </div>
+
+          <div class="control-row">
+            <div class="row-top">
+              <label for="standing-length">Chiều dài sợi dây (L)</label>
+              <span class="val-badge"><span id="val-standing-length">2.00</span> m</span>
+            </div>
+            <input type="range" id="standing-length" min="0.80" max="2.60" step="0.05" value="2.00" />
+          </div>
+
+          <div class="dual-grid">
+            <div class="control-row">
+              <div class="row-top">
+                <label for="standing-tension">Lực căng F</label>
+                <span class="val-badge"><span id="val-standing-tension">4.0</span> N</span>
+              </div>
+              <input type="range" id="standing-tension" min="1.0" max="16.0" step="0.2" value="4.0" />
+            </div>
+            <div class="control-row">
+              <div class="row-top">
+                <label for="standing-density">Mật độ dây μ</label>
+                <span class="val-badge"><span id="val-standing-density">2.5</span> g/m</span>
+              </div>
+              <input type="range" id="standing-density" min="1.0" max="8.0" step="0.5" value="2.5" />
+            </div>
+          </div>
+
+          <div class="control-row">
+            <div class="row-top">
+              <label for="standing-amp">Biên độ nhánh Âm thoa (A₀)</label>
+              <span class="val-badge"><span id="val-standing-amp">5.0</span> mm</span>
+            </div>
+            <input type="range" id="standing-amp" min="1.0" max="9.0" step="0.5" value="5.0" />
+          </div>
+        </div>
+
+        <div class="control-section">
+          <div class="section-label">Phân tích Sóng tới, Phản xạ & Bụng/Nút</div>
+
+          <label class="toggle-row">
+            <input type="checkbox" id="standing-envelope" checked />
+            <span>Hiện bao hình các bó sóng & đánh dấu Nút (N) / Bụng (B)</span>
+          </label>
+
+          <label class="toggle-row">
+            <input type="checkbox" id="standing-traveling" />
+            <span>Tách thành phần Sóng tới (xanh) & Sóng phản xạ (vàng)</span>
+          </label>
+        </div>
+      </div>
+
+      <!-- ==================== 5. ELECTROMAGNETIC WAVE CONTROLS ==================== -->
+      <div id="controls-emwave" class="mode-controls hidden">
+        <div class="derived-banner">
+          <div class="derived-item">
+            <span class="derived-label">Tốc độ v = c / n</span>
+            <strong id="em-derived-speed">3.00 × 10⁸ m/s</strong>
+          </div>
+          <div class="derived-item">
+            <span class="derived-label">Quan hệ E ⊥ B ⊥ v</span>
+            <strong id="em-derived-phase">Đồng pha (Δφ = 0°)</strong>
+          </div>
+        </div>
+
+        <div class="control-section">
+          <div class="section-label">Phổ Điện Từ & Phân Cực 3D</div>
+
+          <div class="control-row">
+            <div class="row-top">
+              <label for="em-band">Miền thang sóng điện từ</label>
+            </div>
+            <select id="em-band" class="select-input">
+              <option value="radio">Sóng Vô tuyến FM (f ≈ 100 MHz, λ ≈ 3 m)</option>
+              <option value="microwave">Vi sóng / Radar (f ≈ 2.45 GHz, λ ≈ 12.2 cm)</option>
+              <option value="ir">Tia Hồng ngoại (f ≈ 30 THz, λ ≈ 10 μm)</option>
+              <option value="visible" selected>Ánh sáng khả kiến (f ≈ 550 THz, λ ≈ 545 nm)</option>
+              <option value="xray">Tia X - Rơnghen (f ≈ 30 PHz, λ ≈ 10 pm)</option>
+            </select>
+          </div>
+
+          <div class="control-row">
+            <div class="row-top">
+              <label for="em-polarization">Trạng thái phân cực của vectơ E</label>
+            </div>
+            <select id="em-polarization" class="select-input">
+              <option value="linear-y">Phân cực thẳng đứng (E // Oy, B // Oz)</option>
+              <option value="linear-45">Phân cực thẳng nghiêng góc 45°</option>
+              <option value="circular-r">Phân cực tròn quay phải (Xoắn ốc 3D)</option>
+              <option value="elliptical">Phân cực Elip tổng quát</option>
+            </select>
+          </div>
+
+          <div class="control-row">
+            <div class="row-top">
+              <label for="em-lambda">Bước sóng hiển thị mô hình (λ₀)</label>
+              <span class="val-badge"><span id="val-em-lambda">2.40</span> m</span>
+            </div>
+            <input type="range" id="em-lambda" min="1.20" max="4.40" step="0.10" value="2.40" />
+          </div>
+
+          <div class="control-row">
+            <div class="row-top">
+              <label for="em-freq">Tần số dao động hiển thị</label>
+              <span class="val-badge"><span id="val-em-freq">1.2</span> Hz</span>
+            </div>
+            <input type="range" id="em-freq" min="0.4" max="3.0" step="0.1" value="1.2" />
+          </div>
+
+          <div class="control-row">
+            <div class="row-top">
+              <label for="em-amp">Biên độ điện trường cực đại (E₀)</label>
+              <span class="val-badge"><span id="val-em-amp">1.00</span> V/m</span>
+            </div>
+            <input type="range" id="em-amp" min="0.30" max="1.60" step="0.05" value="1.00" />
+          </div>
+        </div>
+
+        <div class="control-section">
+          <div class="section-label">Môi trường truyền & Kính phân cực Malus</div>
+
+          <div class="control-row">
+            <div class="row-top">
+              <label for="em-medium-n">Chiết suất điện môi n = √(εᵣμᵣ)</label>
+              <span class="val-badge">n = <span id="val-em-medium-n">1.00</span></span>
+            </div>
+            <input type="range" id="em-medium-n" min="1.00" max="2.45" step="0.01" value="1.00" />
+            <div class="quick-pills">
+              <button class="mini-pill" data-target="em-medium-n" data-val="1.00">Chân không (1)</button>
+              <button class="mini-pill" data-target="em-medium-n" data-val="1.33">Nước (1.33)</button>
+              <button class="mini-pill" data-target="em-medium-n" data-val="1.50">Thủy tinh (1.5)</button>
+            </div>
+          </div>
+
+          <label class="toggle-row">
+            <input type="checkbox" id="em-attenuation" />
+            <span>Môi trường dẫn hấp thụ suy hao mũ (e⁻ᵃˣ)</span>
+          </label>
+
+          <label class="toggle-row">
+            <input type="checkbox" id="em-use-analyzer" />
+            <span>Đặt Kính phân cực (Định luật Malus) trên đường truyền</span>
+          </label>
+
+          <div class="control-row hidden" id="em-analyzer-wrap">
+            <div class="row-top">
+              <label for="em-analyzer-angle">Góc quang trục kính phân cực (θ)</label>
+              <span class="val-badge"><span id="val-em-analyzer-angle">0</span>°</span>
+            </div>
+            <input type="range" id="em-analyzer-angle" min="0" max="180" step="5" value="0" />
+            <div class="quick-pills">
+              <button class="mini-pill" data-target="em-analyzer-angle" data-val="0">0° (Cho qua)</button>
+              <button class="mini-pill" data-target="em-analyzer-angle" data-val="45">45° (50% I₀)</button>
+              <button class="mini-pill" data-target="em-analyzer-angle" data-val="90">90° (Chặn đứng)</button>
+            </div>
+          </div>
+        </div>
+
+        <div class="control-section">
+          <div class="section-label">Thành phần trường hiển thị</div>
+          <label class="toggle-row">
+            <input type="checkbox" id="em-show-e" checked />
+            <span>Hiện vectơ Cường độ điện trường E (Xanh lam)</span>
+          </label>
+          <label class="toggle-row">
+            <input type="checkbox" id="em-show-b" checked />
+            <span>Hiện vectơ Cảm ứng từ B (Vàng cam)</span>
+          </label>
+          <label class="toggle-row">
+            <input type="checkbox" id="em-show-poynting" checked />
+            <span>Hiện xung năng lượng Poynting S = E × B / μ₀</span>
+          </label>
+        </div>
+      </div>
+    </div>
+  </aside>
+
+  <!-- Bottom-Left 2D HUD (Oscilloscope, Intensity Graph & Polarization Hodograph) -->
+  <section id="hud-panel">
+    <div class="hud-header">
+      <div class="hud-title-wrap">
+        <span class="hud-pulse"></span>
+        <strong id="hud-title">Dao động ký tại Đầu dò M</strong>
+      </div>
+      <div class="hud-header-right">
+        <span id="hud-status-pill" class="interference-pill">Cực đại</span>
+        <button id="btn-collapse-hud" class="hud-collapse-btn" title="Thu gọn / Mở rộng đồ thị">▾</button>
+      </div>
+    </div>
+
+    <div id="hud-body">
+      <div id="hud-metrics" class="hud-metrics-grid"></div>
+      <div class="hud-canvas-wrap">
+        <canvas id="hud-canvas" width="460" height="175"></canvas>
+      </div>
+      <div id="hud-legend" class="hud-legend"></div>
+    </div>
+  </section>
+
+  <!-- Local Vendor Three.js + Addons -->
+  <script src="../vendor/three.min.js"></script>
+  <script src="../vendor/OrbitControls.js"></script>
+
+  <!-- Modular Application Scripts -->
+  <script src="js/state.js"></script>
+  <script src="js/audio.js"></script>
+  <script src="js/scene-manager.js"></script>
+  <script src="js/sim-water.js"></script>
+  <script src="js/sim-sound.js"></script>
+  <script src="js/sim-light.js"></script>
+  <script src="js/sim-standing.js"></script>
+  <script src="js/sim-emwave.js"></script>
+  <script src="js/hud-tools.js"></script>
+  <script src="js/ui.js"></script>
+  <script src="js/main.js"></script>
+  <script src="../shared/mobile.js"></script>
+</body>
+</html>

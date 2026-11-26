@@ -1,0 +1,343 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="theme-color" content="#0b1120" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <title>PhysicsLab 3D — Cổng Thí Nghiệm Ảo Vật Lý 3D (THPT)</title>
+  <link rel="manifest" href="./manifest.json" />
+  <link rel="icon" type="image/svg+xml" href="./icon.svg" />
+  <link rel="apple-touch-icon" href="./icon.svg" />
+  <style>
+    :root {
+      --bg: #050811;
+      --card: rgba(15, 23, 42, 0.78);
+      --border: rgba(148, 163, 184, 0.18);
+      --text: #f8fafc;
+      --muted: #94a3b8;
+      --cyan: #38bdf8;
+      --amber: #fbbf24;
+      --emerald: #34d399;
+      --rose: #fb7185;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      min-height: 100vh;
+      background:
+        radial-gradient(circle at 15% 15%, rgba(56, 189, 248, 0.14), transparent 42%),
+        radial-gradient(circle at 85% 20%, rgba(245, 158, 11, 0.12), transparent 40%),
+        radial-gradient(circle at 50% 90%, rgba(52, 211, 153, 0.10), transparent 45%),
+        var(--bg);
+      color: var(--text);
+      font-family: "Segoe UI", system-ui, -apple-system, BlinkMacSystemFont, sans-serif;
+      line-height: 1.5;
+      padding: env(safe-area-inset-top, 16px) 16px calc(env(safe-area-inset-bottom, 20px) + 28px);
+    }
+    .container {
+      max-width: 1140px;
+      margin: 0 auto;
+      padding-top: 24px;
+    }
+    .hero {
+      text-align: center;
+      padding: 28px 20px 32px;
+      border-radius: 22px;
+      background: linear-gradient(145deg, rgba(15, 23, 42, 0.88), rgba(9, 13, 26, 0.92));
+      border: 1px solid var(--border);
+      box-shadow: 0 22px 50px rgba(0, 0, 0, 0.55);
+      margin-bottom: 26px;
+    }
+    .hero-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      padding: 5px 14px;
+      border-radius: 999px;
+      background: rgba(56, 189, 248, 0.14);
+      border: 1px solid rgba(56, 189, 248, 0.38);
+      color: #7dd3fc;
+      font-size: 12px;
+      font-weight: 700;
+      margin-bottom: 14px;
+    }
+    .hero h1 {
+      font-size: clamp(24px, 4vw, 38px);
+      font-weight: 800;
+      letter-spacing: -0.4px;
+      background: linear-gradient(90deg, #f8fafc, #7dd3fc, #fde68a);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+      margin-bottom: 10px;
+    }
+    .hero p {
+      max-width: 680px;
+      margin: 0 auto;
+      color: var(--muted);
+      font-size: clamp(13.5px, 2vw, 15.5px);
+    }
+    .stats-strip {
+      display: flex;
+      justify-content: center;
+      flex-wrap: wrap;
+      gap: 12px;
+      margin-top: 20px;
+    }
+    .stat-pill {
+      padding: 6px 14px;
+      border-radius: 10px;
+      background: rgba(30, 41, 59, 0.6);
+      border: 1px solid rgba(148, 163, 184, 0.16);
+      font-size: 12.5px;
+      color: #cbd5e1;
+      font-weight: 600;
+    }
+    .stat-pill b { color: #ffffff; }
+
+    .grid {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 20px;
+    }
+    .lab-card {
+      display: flex;
+      flex-direction: column;
+      border-radius: 18px;
+      background: var(--card);
+      backdrop-filter: blur(14px);
+      border: 1px solid var(--border);
+      padding: 22px 20px;
+      text-decoration: none;
+      color: inherit;
+      transition: transform 0.2s ease, border-color 0.2s ease, box-shadow 0.2s ease;
+      box-shadow: 0 14px 34px rgba(0, 0, 0, 0.42);
+    }
+    .lab-card:hover {
+      transform: translateY(-4px);
+      box-shadow: 0 20px 44px rgba(0, 0, 0, 0.6);
+    }
+    .lab-card.waves:hover     { border-color: var(--cyan); }
+    .lab-card.magnetism:hover { border-color: var(--emerald); }
+    .lab-card.nuclear:hover   { border-color: var(--amber); }
+
+    .card-top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 14px;
+    }
+    .card-icon {
+      width: 48px;
+      height: 48px;
+      border-radius: 14px;
+      display: grid;
+      place-items: center;
+      font-size: 24px;
+    }
+    .waves .card-icon     { background: rgba(56, 189, 248, 0.16); border: 1px solid rgba(56, 189, 248, 0.4); }
+    .magnetism .card-icon { background: rgba(52, 211, 153, 0.16); border: 1px solid rgba(52, 211, 153, 0.4); }
+    .nuclear .card-icon   { background: rgba(251, 191, 36, 0.16); border: 1px solid rgba(251, 191, 36, 0.4); }
+
+    .chapter-tag {
+      font-size: 11px;
+      font-weight: 700;
+      padding: 4px 10px;
+      border-radius: 999px;
+      background: rgba(15, 23, 42, 0.85);
+      border: 1px solid rgba(148, 163, 184, 0.24);
+      color: var(--muted);
+    }
+    .lab-card h2 {
+      font-size: 19px;
+      font-weight: 800;
+      margin-bottom: 6px;
+      color: #f8fafc;
+    }
+    .lab-card .desc {
+      font-size: 13px;
+      color: var(--muted);
+      margin-bottom: 16px;
+    }
+    .sim-list {
+      list-style: none;
+      margin-bottom: 20px;
+      flex: 1;
+    }
+    .sim-list li {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      padding: 6px 0;
+      border-bottom: 1px solid rgba(148, 163, 184, 0.1);
+      font-size: 12.8px;
+      color: #e2e8f0;
+    }
+    .sim-list li:last-child { border-bottom: none; }
+
+    .open-btn {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      width: 100%;
+      padding: 11px 16px;
+      border-radius: 11px;
+      font-size: 13.5px;
+      font-weight: 700;
+      border: none;
+      cursor: pointer;
+      transition: filter 0.15s ease;
+    }
+    .waves .open-btn {
+      background: linear-gradient(135deg, #0284c7, #4f46e5);
+      color: #ffffff;
+    }
+    .magnetism .open-btn {
+      background: linear-gradient(135deg, #059669, #0284c7);
+      color: #ffffff;
+    }
+    .nuclear .open-btn {
+      background: linear-gradient(135deg, #d97706, #dc2626);
+      color: #ffffff;
+    }
+
+    .mobile-tip-card {
+      margin-top: 24px;
+      padding: 16px 20px;
+      border-radius: 16px;
+      background: rgba(15, 23, 42, 0.65);
+      border: 1px solid var(--border);
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      font-size: 12.8px;
+      color: var(--muted);
+    }
+    .mobile-tip-card strong { color: #f1f5f9; }
+    #pwa-install-btn {
+      padding: 8px 14px;
+      border-radius: 9px;
+      border: 1px solid rgba(56, 189, 248, 0.5);
+      background: rgba(14, 165, 233, 0.2);
+      color: #e0f2fe;
+      font-size: 12.5px;
+      font-weight: 700;
+      cursor: pointer;
+      display: none;
+    }
+
+    @media (max-width: 940px) {
+      .grid { grid-template-columns: 1fr; gap: 16px; }
+      .container { padding-top: 8px; }
+      .hero { padding: 22px 16px 24px; margin-bottom: 18px; }
+    }
+  </style>
+</head>
+<body>
+  <main class="container">
+    <section class="hero">
+      <div class="hero-badge">📱 Tương thích Máy tính • Điện thoại • Máy tính bảng</div>
+      <h1>Phòng Thí Nghiệm Ảo Vật Lý 3D</h1>
+      <p>
+        Hệ thống 15 mô phỏng 3D tương tác thời gian thực kết hợp đồ thị HUD 2D, âm thanh Web Audio
+        và bảng giải công thức trực quan bám sát chương trình Vật lý THPT (GDPT 2018).
+      </p>
+      <div class="stats-strip">
+        <span class="stat-pill">🧪 <b>15</b> Thí nghiệm 3D</span>
+        <span class="stat-pill">📐 <b>HUD 2D</b> Đồ thị &amp; Công thức</span>
+        <span class="stat-pill">👆 <b>Cảm ứng</b> Xoay, Zoom &amp; Kéo thả</span>
+      </div>
+    </section>
+
+    <section class="grid">
+      <!-- SUITE 1: WAVES -->
+      <a class="lab-card waves" href="./waves/index.html">
+        <div class="card-top">
+          <div class="card-icon">🌊</div>
+          <span class="chapter-tag">Sóng cơ • Ánh sáng • Điện từ</span>
+        </div>
+        <h2>WaveLab 3D — Sóng &amp; Giao Thoa</h2>
+        <p class="desc">Khảo sát sự truyền sóng, giao thoa, sóng dừng Melde và phân cực sóng điện từ trong không gian 3D.</p>
+        <ul class="sim-list">
+          <li><span>🌊</span><span>Giao thoa sóng mặt chất lỏng 3D &amp; Mặt cắt</span></li>
+          <li><span>🔊</span><span>Giao thoa sóng âm 3D &amp; Micro Web Audio</span></li>
+          <li><span>🌈</span><span>Thí nghiệm Y-âng: Đơn sắc, Vân trùng &amp; Ánh sáng trắng</span></li>
+          <li><span>🎸</span><span>Sóng dừng trên dây &amp; Âm thoa Melde</span></li>
+          <li><span>📡</span><span>Sóng điện từ E ⊥ B ⊥ v &amp; Kính phân cực Malus</span></li>
+        </ul>
+        <div class="open-btn">Mở Phòng Thí Nghiệm Sóng →</div>
+      </a>
+
+      <!-- SUITE 2: MAGNETISM -->
+      <a class="lab-card magnetism" href="./magnetism/index.html">
+        <div class="card-top">
+          <div class="card-icon">🧲</div>
+          <span class="chapter-tag">Chương 3 • Vật lý 12</span>
+        </div>
+        <h2>MagnetLab 3D — Từ Trường</h2>
+        <p class="desc">Trực quan hóa đường sức từ, quy tắc bàn tay trái/phải, định luật Lenz, máy phát AC và máy biến áp.</p>
+        <ul class="sim-list">
+          <li><span>🧭</span><span>Từ phổ 3D: Dây thẳng, Khung tròn, Solenoid &amp; Nam châm</span></li>
+          <li><span>⚡</span><span>Lực từ F = BIL·sinθ (Cân từ) &amp; Quỹ đạo Lorentz</span></li>
+          <li><span>🧲</span><span>Cảm ứng Faraday – Lenz (Kéo thả nam châm 3D)</span></li>
+          <li><span>🔄</span><span>Máy phát điện xoay chiều 3D &amp; Vuông pha Φ – e</span></li>
+          <li><span>🔌</span><span>Máy biến áp 3D &amp; Thử nghiệm nguồn AC / DC</span></li>
+        </ul>
+        <div class="open-btn">Mở Phòng Thí Nghiệm Từ Trường →</div>
+      </a>
+
+      <!-- SUITE 3: NUCLEAR -->
+      <a class="lab-card nuclear" href="./nuclear/index.html">
+        <div class="card-top">
+          <div class="card-icon">⚛️</div>
+          <span class="chapter-tag">Chương 4 • Vật lý 12</span>
+        </div>
+        <h2>NuclearLab 3D — Vật Lý Hạt Nhân</h2>
+        <p class="desc">Khám phá cấu trúc nguyên tử vi mô, cân độ hụt khối, phóng xạ, lò phản ứng phân hạch và nhiệt hạch.</p>
+        <ul class="sim-list">
+          <li><span>🎯</span><span>Tán xạ hạt α Rutherford (Lá vàng &amp; Màn ZnS)</span></li>
+          <li><span>⚛️</span><span>Cấu tạo hạt nhân, Cân độ hụt khối Δm &amp; Đồ thị E_lkr</span></li>
+          <li><span>☢️</span><span>Định luật phóng xạ N(t), Ống Geiger &amp; Tia α, β, γ</span></li>
+          <li><span>💥</span><span>Phân hạch ²³⁵U &amp; Thanh điều khiển Lò phản ứng</span></li>
+          <li><span>☀️</span><span>Nhiệt hạch D–T trong buồng từ trường Tokamak</span></li>
+        </ul>
+        <div class="open-btn">Mở Phòng Thí Nghiệm Hạt Nhân →</div>
+      </a>
+    </section>
+
+    <section class="mobile-tip-card">
+      <div>
+        <strong>💡 Mẹo sử dụng trên Điện thoại &amp; Máy tính bảng:</strong>
+        Dùng 1 ngón tay để xoay mô hình 3D, 2 ngón chụm/mở để thu phóng, và dùng thanh ngăn kéo dưới đáy màn hình để chuyển nhanh giữa <b>Thông số</b>, <b>Công thức/Đồ thị</b> và <b>Chế độ 3D toàn màn hình</b>.
+      </div>
+      <button id="pwa-install-btn">📲 Cài đặt lên Màn hình chính</button>
+    </section>
+  </main>
+
+  <script>
+    if ('serviceWorker' in navigator) {
+      window.addEventListener('load', () => {
+        navigator.serviceWorker.register('./sw.js').catch(() => {});
+      });
+    }
+
+    let deferredPrompt = null;
+    const installBtn = document.getElementById('pwa-install-btn');
+    window.addEventListener('beforeinstallprompt', (e) => {
+      e.preventDefault();
+      deferredPrompt = e;
+      installBtn.style.display = 'inline-block';
+    });
+    installBtn.addEventListener('click', async () => {
+      if (!deferredPrompt) return;
+      deferredPrompt.prompt();
+      await deferredPrompt.userChoice;
+      deferredPrompt = null;
+      installBtn.style.display = 'none';
+    });
+  </script>
+</body>
+</html>

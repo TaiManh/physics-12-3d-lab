@@ -1,0 +1,239 @@
+/* ==========================================================================
+   Shared Mobile & Cross-Lab Navigation Upgrade (WaveLab, MagnetLab, NuclearLab)
+   ========================================================================== */
+
+#webgl-canvas {
+  touch-action: none;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.home-hub-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  height: 30px;
+  padding: 0 9px;
+  margin-right: 4px;
+  border-radius: 7px;
+  border: 1px solid rgba(56, 189, 248, 0.38);
+  background: rgba(14, 165, 233, 0.16);
+  color: #e0f2fe;
+  font-size: 11.5px;
+  font-weight: 700;
+  text-decoration: none;
+  white-space: nowrap;
+  transition: background 0.15s ease, border-color 0.15s ease;
+}
+
+.home-hub-btn:hover {
+  background: rgba(14, 165, 233, 0.3);
+  border-color: #38bdf8;
+}
+
+/* Hidden on Desktop (> 860px) */
+#mobile-dock {
+  display: none;
+}
+
+/* Coarse Touch Pointer Ergonomics (Phones & Tablets) */
+@media (pointer: coarse) {
+  input[type="range"] {
+    height: 8px;
+  }
+  input[type="range"]::-webkit-slider-thumb {
+    width: 22px;
+    height: 22px;
+  }
+  select,
+  input[type="number"] {
+    font-size: 16px !important; /* Prevents iOS Safari auto-zoom on focus */
+  }
+}
+
+/* ==================== MOBILE PORTRAIT & COMPACT VIEWPORT (<= 860px) ==================== */
+@media (max-width: 860px) {
+  #interaction-hint,
+  #btn-toggle-panel,
+  #btn-collapse-hud,
+  #btn-step {
+    display: none !important;
+  }
+
+  /* Compact 2-Row Top Header with Horizontally Swipeable 5-Mode Strip */
+  #top-bar {
+    top: max(6px, env(safe-area-inset-top, 6px)) !important;
+    left: 6px !important;
+    right: 6px !important;
+    padding: 5px 8px !important;
+    gap: 5px !important;
+    border-radius: 12px !important;
+  }
+
+  .brand-sub {
+    display: none !important;
+  }
+
+  .brand-title {
+    font-size: 12px !important;
+  }
+
+  .home-hub-btn span.hub-txt {
+    display: none;
+  }
+
+  .home-hub-btn {
+    padding: 0 7px;
+    height: 28px;
+  }
+
+  /* Hide 0.1x..2x speed segmented bar on narrow phones to keep row 1 super clean */
+  .toolbar-group:has(.speed-btn) .segmented-mini {
+    display: none !important;
+  }
+
+  #play-label {
+    display: none;
+  }
+
+  .tool-btn {
+    height: 28px !important;
+    padding: 0 7px !important;
+    font-size: 11px !important;
+  }
+
+  .segmented-mini button {
+    padding: 3px 6px !important;
+    font-size: 10.5px !important;
+  }
+
+  /* Row 2: Full-width smooth horizontal swipe strip for the 5 experiment tabs */
+  .mode-tabs {
+    order: 10;
+    width: 100%;
+    overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
+    scrollbar-width: none;
+    display: flex;
+    flex-wrap: nowrap;
+    gap: 4px;
+    padding: 3px !important;
+  }
+
+  .mode-tabs::-webkit-scrollbar {
+    display: none;
+  }
+
+  .mode-tab {
+    flex: 1 0 auto;
+    justify-content: center;
+    padding: 5px 10px !important;
+    font-size: 11.5px !important;
+  }
+
+  /* Bottom Sheet Architecture for Control Panel & 2D HUD Panel */
+  #control-panel,
+  #hud-panel {
+    position: fixed !important;
+    top: auto !important;
+    left: 0 !important;
+    right: 0 !important;
+    bottom: calc(52px + env(safe-area-inset-bottom, 0px)) !important;
+    width: 100% !important;
+    max-width: 100% !important;
+    height: 43vh !important;
+    max-height: 43vh !important;
+    border-radius: 18px 18px 0 0 !important;
+    border-left: none !important;
+    border-right: none !important;
+    z-index: 35 !important;
+    transform: translateY(0) !important;
+    opacity: 1 !important;
+    pointer-events: auto !important;
+    display: flex !important;
+    flex-direction: column !important;
+    transition: transform 0.24s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.18s ease !important;
+  }
+
+  #hud-body {
+    display: block !important;
+    flex: 1;
+    overflow-y: auto;
+    padding-bottom: 14px !important;
+  }
+
+  .hud-header {
+    flex-wrap: wrap;
+    gap: 6px;
+    padding: 7px 10px !important;
+  }
+
+  /* Sheet Visibility States Controlled by #mobile-dock */
+  body.mob-sheet-controls #hud-panel {
+    transform: translateY(115%) !important;
+    opacity: 0 !important;
+    pointer-events: none !important;
+  }
+
+  body.mob-sheet-hud #control-panel {
+    transform: translateY(115%) !important;
+    opacity: 0 !important;
+    pointer-events: none !important;
+  }
+
+  body.mob-sheet-none #control-panel,
+  body.mob-sheet-none #hud-panel {
+    transform: translateY(115%) !important;
+    opacity: 0 !important;
+    pointer-events: none !important;
+  }
+
+  /* Compact grids on narrow phones */
+  .conservation-grid,
+  .metrics-grid,
+  .hud-metrics-grid {
+    grid-template-columns: repeat(2, 1fr) !important;
+  }
+
+  #hud-canvas {
+    height: 128px !important;
+  }
+
+  /* Fixed Mobile Bottom Dock */
+  #mobile-dock {
+    position: fixed;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    height: calc(52px + env(safe-area-inset-bottom, 0px));
+    padding: 5px 8px calc(5px + env(safe-area-inset-bottom, 0px));
+    background: rgba(8, 12, 24, 0.96);
+    backdrop-filter: blur(18px);
+    border-top: 1px solid rgba(148, 163, 184, 0.22);
+    display: grid;
+    grid-template-columns: 1fr 1fr 0.85fr;
+    gap: 6px;
+    z-index: 45;
+  }
+
+  .mob-dock-btn {
+    border: 1px solid rgba(148, 163, 184, 0.2);
+    border-radius: 10px;
+    background: rgba(30, 41, 59, 0.6);
+    color: #94a3b8;
+    font-size: 12px;
+    font-weight: 700;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 5px;
+    cursor: pointer;
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  .mob-dock-btn.active {
+    background: linear-gradient(135deg, rgba(14, 165, 233, 0.28), rgba(99, 102, 241, 0.26));
+    border-color: rgba(56, 189, 248, 0.65);
+    color: #f8fafc;
+  }
+}

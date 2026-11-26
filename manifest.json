@@ -1,0 +1,18 @@
+{
+  "name": "Phòng Thí Nghiệm Vật Lý 3D — THPT",
+  "short_name": "PhysicsLab 3D",
+  "description": "Bộ 15 mô phỏng Vật lý 3D tương tác: Sóng cơ & Ánh sáng, Từ trường & Cảm ứng điện từ, Vật lý Hạt nhân.",
+  "start_url": "./index.html",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#060913",
+  "theme_color": "#0b1120",
+  "icons": [
+    {
+      "src": "./icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}

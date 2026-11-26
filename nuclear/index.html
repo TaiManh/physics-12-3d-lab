@@ -1,0 +1,531 @@
+﻿<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <title>NuclearLab 3D — Mô Phỏng Vật Lý Hạt Nhân Lớp 12 (Chương 4)</title>
+  <link rel="manifest" href="../manifest.json" />
+  <link rel="icon" type="image/svg+xml" href="../icon.svg" />
+  <link rel="stylesheet" href="css/styles.css" />
+  <link rel="stylesheet" href="../shared/mobile.css" />
+</head>
+<body>
+  <!-- 3D WebGL Viewport -->
+  <div id="viewport-container">
+    <canvas id="webgl-canvas"></canvas>
+    <div id="labels-layer"></div>
+    <div id="interaction-hint">
+      <span>🖱️ Chuột trái: Xoay 3D</span>
+      <span>•</span>
+      <span>Con lăn: Thu phóng</span>
+      <span>•</span>
+      <span>Phím <b>1–5</b>: Đổi thí nghiệm</span>
+      <span>•</span>
+      <span><b>Space</b>: Tạm dừng</span>
+    </div>
+  </div>
+
+  <!-- Top Global Bar -->
+  <header id="top-bar">
+    <div class="brand-block">
+      <div class="brand-dot"></div>
+      <div>
+        <div class="brand-title">NuclearLab 3D</div>
+        <div class="brand-sub">Vật lý Hạt nhân 12</div>
+      </div>
+    </div>
+
+    <!-- 5 Chapter-4 Experiment Tabs -->
+    <nav class="mode-tabs" aria-label="Chọn mô phỏng Vật lý hạt nhân">
+      <button class="mode-tab active" data-mode="rutherford" title="Thí nghiệm tán xạ hạt α Rutherford (Phím 1)">
+        <span>🎯</span><span>Tán xạ α</span>
+      </button>
+      <button class="mode-tab" data-mode="structure" title="Cấu tạo hạt nhân, Độ hụt khối & Năng lượng liên kết (Phím 2)">
+        <span>⚛️</span><span>Độ hụt khối</span>
+      </button>
+      <button class="mode-tab" data-mode="radioactivity" title="Định luật phóng xạ & Tia α, β, γ trong E/B (Phím 3)">
+        <span>☢️</span><span>Phóng xạ</span>
+      </button>
+      <button class="mode-tab" data-mode="fission" title="Phản ứng phân hạch & Dây chuyền lò phản ứng (Phím 4)">
+        <span>💥</span><span>Phân hạch</span>
+      </button>
+      <button class="mode-tab" data-mode="fusion" title="Phản ứng nhiệt hạch D–T & Rào thế Coulomb (Phím 5)">
+        <span>☀️</span><span>Nhiệt hạch</span>
+      </button>
+    </nav>
+
+    <!-- Playback & Speed -->
+    <div class="toolbar-group">
+      <button id="btn-play" class="tool-btn primary" title="Chạy / Tạm dừng (Space)">
+        <span id="play-icon">⏸</span>
+        <span id="play-label">Đang chạy</span>
+      </button>
+      <button id="btn-step" class="tool-btn icon-only" title="Nhích từng bước (+1/60s)">⏭</button>
+      <div class="segmented-mini" title="Tốc độ mô phỏng">
+        <button class="speed-btn" data-speed="0.25">0.25x</button>
+        <button class="speed-btn" data-speed="0.5">0.5x</button>
+        <button class="speed-btn active" data-speed="1">1x</button>
+        <button class="speed-btn" data-speed="2">2x</button>
+      </div>
+    </div>
+
+    <!-- Camera Presets & Reset -->
+    <div class="toolbar-group">
+      <div class="segmented-mini" title="Góc nhìn Camera">
+        <button class="cam-btn active" data-cam="perspective">3D Tự do</button>
+        <button class="cam-btn" data-cam="top">Trên xuống</button>
+        <button class="cam-btn" data-cam="front" id="btn-cam-front">Chính diện</button>
+      </div>
+      <button id="btn-reset" class="tool-btn icon-only" title="Đặt lại mặc định (R)">↺</button>
+      <button id="btn-toggle-panel" class="tool-btn icon-only" title="Ẩn/Hiện bảng điều khiển">☰</button>
+    </div>
+  </header>
+
+  <!-- Right Physics Control Panel -->
+  <aside id="control-panel">
+    <div class="panel-header">
+      <h2 id="panel-mode-title">Tán xạ hạt α của Rutherford</h2>
+      <p id="panel-mode-desc">Khám phá hạt nhân nguyên tử dương, kích thước siêu nhỏ qua lá vàng</p>
+    </div>
+
+    <div class="preset-section">
+      <div class="section-label">Kịch bản bài học & Bài tập SGK</div>
+      <div id="preset-list" class="preset-chips"></div>
+    </div>
+
+    <div class="panel-scroll">
+      <!-- ==================== 1. RUTHERFORD CONTROLS ==================== -->
+      <div id="controls-rutherford" class="mode-controls">
+        <div class="derived-banner">
+          <div class="derived-item">
+            <span class="derived-label">Khoảng cực cận r_min</span>
+            <strong id="ruth-derived-rmin">45.5 fm</strong>
+          </div>
+          <div class="derived-item">
+            <span class="derived-label">Tỉ lệ bật ngược (&gt;90°)</span>
+            <strong id="ruth-derived-back">0.0%</strong>
+          </div>
+        </div>
+
+        <div class="control-section">
+          <div class="section-label">Cấp độ quan sát & Mô hình nguyên tử</div>
+
+          <div class="control-row">
+            <div class="row-top"><label for="ruth-view-mode">Chế độ quan sát 3D</label></div>
+            <select id="ruth-view-mode" class="select-input">
+              <option value="atomic">Cận cảnh vi mô 1 nguyên tử & Quỹ đạo Hypebol</option>
+              <option value="apparatus">Toàn cảnh Lá vàng & Màn huỳnh quang ZnS</option>
+            </select>
+          </div>
+
+          <div class="control-row">
+            <div class="row-top"><label for="ruth-atom-model">Đối chiếu mô hình lịch sử</label></div>
+            <select id="ruth-atom-model" class="select-input">
+              <option value="rutherford">Mô hình Hạt nhân Rutherford (Điện dương tập trung)</option>
+              <option value="thomson">Mô hình "Bánh kem mận" Thomson (Đi thẳng xuyên qua)</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="control-section">
+          <div class="section-label">Thông số chùm hạt α & Lá kim loại</div>
+
+          <div class="control-row">
+            <div class="row-top">
+              <label for="ruth-energy">Động năng hạt α (K_α)</label>
+              <span class="val-badge"><span id="val-ruth-energy">5.0</span> MeV</span>
+            </div>
+            <input type="range" id="ruth-energy" min="2.0" max="10.0" step="0.5" value="5.0" />
+          </div>
+
+          <div class="control-row">
+            <div class="row-top"><label for="ruth-target-z">Nguyên tố lá kim loại bia (Z)</label></div>
+            <select id="ruth-target-z" class="select-input">
+              <option value="79" selected>Vàng — ¹⁹⁷₇₉Au (Z = 79)</option>
+              <option value="47">Bạc — ¹⁰⁸₄₇Ag (Z = 47)</option>
+              <option value="29">Đồng — ⁶⁴₂₉Cu (Z = 29)</option>
+              <option value="13">Nhôm — ²⁷₁₃Al (Z = 13)</option>
+            </select>
+          </div>
+
+          <div class="control-row">
+            <div class="row-top">
+              <label for="ruth-rate">Cường độ chùm hạt α</label>
+              <span class="val-badge"><span id="val-ruth-rate">65</span>%</span>
+            </div>
+            <input type="range" id="ruth-rate" min="20" max="100" step="5" value="65" />
+          </div>
+
+          <label class="toggle-row">
+            <input type="checkbox" id="ruth-trails" checked />
+            <span>Hiện đường vết quỹ đạo tán xạ Hypebol 3D</span>
+          </label>
+
+          <button id="btn-ruth-clear" class="action-btn secondary">🔄 Đặt lại bộ đếm thống kê góc</button>
+        </div>
+      </div>
+
+      <!-- ==================== 2. NUCLEAR STRUCTURE & MASS DEFECT CONTROLS ==================== -->
+      <div id="controls-structure" class="mode-controls hidden">
+        <div class="derived-banner">
+          <div class="derived-item">
+            <span class="derived-label">Độ hụt khối Δm</span>
+            <strong id="struct-derived-dm">0.03038 u</strong>
+          </div>
+          <div class="derived-item">
+            <span class="derived-label">NL liên kết riêng E_lkr</span>
+            <strong id="struct-derived-eb">7.07 MeV/nucl</strong>
+          </div>
+        </div>
+
+        <div class="control-section">
+          <div class="section-label">Xây dựng Hạt nhân (Số Proton Z &amp; Neutron N)</div>
+
+          <div class="nuclide-hero" id="struct-nuclide-hero">
+            <div class="nuclide-symbol-lg" id="struct-hero-sym">⁴₂He</div>
+            <div>
+              <div class="nuclide-hero-name" id="struct-hero-name">Heli-4 (Hạt α)</div>
+              <div class="nuclide-hero-sub" id="struct-hero-radius">Bán kính R = 1.90 fm • E_lk = 28.30 MeV</div>
+            </div>
+          </div>
+
+          <div class="control-row">
+            <div class="row-top">
+              <label for="struct-z">Số Proton (Điện tích Z)</label>
+              <span class="val-badge proton-badge">Z = <span id="val-struct-z">2</span></span>
+            </div>
+            <input type="range" id="struct-z" min="1" max="92" step="1" value="2" />
+          </div>
+
+          <div class="control-row">
+            <div class="row-top">
+              <label for="struct-n">Số Neutron (N = A − Z)</label>
+              <span class="val-badge neutron-badge">N = <span id="val-struct-n">2</span></span>
+            </div>
+            <input type="range" id="struct-n" min="0" max="146" step="1" value="2" />
+          </div>
+        </div>
+
+        <div class="control-section">
+          <div class="section-label">Thí nghiệm Cân Độ Hụt Khối Δm 3D</div>
+
+          <div class="control-row">
+            <div class="row-top">
+              <label for="struct-split">Tách hạt nhân thành Z proton + N neutron rời</label>
+              <span class="val-badge"><span id="val-struct-split">0</span>%</span>
+            </div>
+            <input type="range" id="struct-split" min="0" max="100" step="2" value="0" />
+            <div class="quick-pills">
+              <button class="mini-pill" data-target="struct-split" data-val="0">Ghép thành hạt nhân ᴬX</button>
+              <button class="mini-pill" data-target="struct-split" data-val="100">⚖️ Tách rời lên cân Δm</button>
+            </div>
+          </div>
+
+          <label class="toggle-row">
+            <input type="checkbox" id="struct-shell" checked />
+            <span>Hiện mặt cầu bán kính hạt nhân R = 1.2·A¹/³ fm</span>
+          </label>
+        </div>
+      </div>
+
+      <!-- ==================== 3. RADIOACTIVITY & RADIATION BEAMS CONTROLS ==================== -->
+      <div id="controls-radioactivity" class="mode-controls hidden">
+        <div class="derived-banner">
+          <div class="derived-item">
+            <span class="derived-label">Số hạt nhân mẹ còn lại N(t)</span>
+            <strong id="radio-derived-rem">400 / 400 (100%)</strong>
+          </div>
+          <div class="derived-item">
+            <span class="derived-label">Thời gian t / T</span>
+            <strong id="radio-derived-time">0.00 T</strong>
+          </div>
+        </div>
+
+        <div class="control-section">
+          <div class="section-label">Chế độ khảo sát phóng xạ</div>
+          <div class="control-row">
+            <select id="radio-submode" class="select-input">
+              <option value="decay">A. Phân rã ngẫu nhiên N(t) = N₀·2⁻ᵗ/ᵀ & Ống đếm Geiger</option>
+              <option value="beams">B. Tia α, β⁻, β⁺, γ trong Điện/Từ trường & Tấm chắn</option>
+            </select>
+          </div>
+        </div>
+
+        <!-- Submode A: Stochastic Decay Lattice -->
+        <div id="radio-decay-controls">
+          <div class="control-section audio-highlight-box">
+            <div class="audio-top-row">
+              <div>
+                <div class="audio-box-title">🔊 Âm thanh Ống đếm Geiger-Müller</div>
+                <div class="audio-box-sub">Tiếng "lách tách" thực tế mỗi khi có hạt phân rã</div>
+              </div>
+              <button id="btn-geiger-audio" class="audio-toggle-btn">🔇 Tắt tiếng</button>
+            </div>
+          </div>
+
+          <div class="control-section">
+            <div class="section-label">Đồng vị phóng xạ & Chu kì bán rã T</div>
+
+            <div class="control-row">
+              <div class="row-top"><label for="radio-isotope">Chọn mẫu đồng vị phóng xạ</label></div>
+              <select id="radio-isotope" class="select-input">
+                <option value="Po210">²¹⁰₈₄Po — Phóng xạ α (T = 138 ngày)</option>
+                <option value="I131">¹³¹₅₃I — Phóng xạ β⁻ (T = 8.0 ngày)</option>
+                <option value="Co60">⁶⁰₂₇Co — Phóng xạ β⁻ + γ (T = 5.27 năm)</option>
+                <option value="C14">¹⁴₆C — Định tuổi cổ vật (T = 5730 năm)</option>
+              </select>
+            </div>
+
+            <div class="control-row">
+              <div class="row-top">
+                <label for="radio-n0">Số hạt nhân ban đầu (N₀)</label>
+                <span class="val-badge"><span id="val-radio-n0">400</span> hạt</span>
+              </div>
+              <input type="range" id="radio-n0" min="100" max="512" step="12" value="400" />
+            </div>
+
+            <div class="control-row">
+              <div class="row-top">
+                <label for="radio-halflife-sec">Thời gian thực mô phỏng 1 chu kì T</label>
+                <span class="val-badge"><span id="val-radio-halflife-sec">6.0</span> giây/T</span>
+              </div>
+              <input type="range" id="radio-halflife-sec" min="2.5" max="15.0" step="0.5" value="6.0" />
+            </div>
+
+            <button id="btn-radio-reset-sample" class="action-btn">🔄 Nạp lại mẫu phóng xạ mới (t = 0)</button>
+          </div>
+        </div>
+
+        <!-- Submode B: Alpha, Beta, Gamma Beams in E/B + Shielding -->
+        <div id="radio-beams-controls" class="hidden">
+          <div class="control-section">
+            <div class="section-label">Độ lệch trong Điện trường & Từ trường</div>
+
+            <div class="control-row">
+              <div class="row-top"><label for="radio-field-type">Vùng trường tác dụng</label></div>
+              <select id="radio-field-type" class="select-input">
+                <option value="electric">Điện trường đều E (Hai bản tụ phẳng +/-)</option>
+                <option value="magnetic">Từ trường đều B (Lực Lorentz vuông góc)</option>
+                <option value="none">Tắt trường (Chùm tia truyền thẳng)</option>
+              </select>
+            </div>
+
+            <div class="control-row">
+              <div class="row-top">
+                <label for="radio-field-strength">Cường độ trường (E / B)</label>
+                <span class="val-badge"><span id="val-radio-field-strength">1.0</span>x</span>
+              </div>
+              <input type="range" id="radio-field-strength" min="0.0" max="2.0" step="0.1" value="1.0" />
+            </div>
+          </div>
+
+          <div class="control-section">
+            <div class="section-label">Khả năng đâm xuyên qua các vật cản</div>
+            <label class="toggle-row">
+              <input type="checkbox" id="shield-paper" />
+              <span>📄 Tờ giấy mỏng (Chặn đứng tia α)</span>
+            </label>
+            <label class="toggle-row">
+              <input type="checkbox" id="shield-aluminum" />
+              <span>🛡️ Tấm Nhôm dày vài mm (Chặn đứng tia β⁻, β⁺)</span>
+            </label>
+            <label class="toggle-row">
+              <input type="checkbox" id="shield-lead" />
+              <span>🧱 Khối Chì dày (Cản phần lớn tia γ)</span>
+            </label>
+          </div>
+        </div>
+      </div>
+
+      <!-- ==================== 4. FISSION & CHAIN REACTION CONTROLS ==================== -->
+      <div id="controls-fission" class="mode-controls hidden">
+        <div class="derived-banner">
+          <div class="derived-item">
+            <span class="derived-label">Hệ số nhân neutron (k)</span>
+            <strong id="fission-derived-k">k = 1.00 (Tới hạn)</strong>
+          </div>
+          <div class="derived-item">
+            <span class="derived-label">Neutron tự do / Công suất</span>
+            <strong id="fission-derived-power">200 MeV/phân hạch</strong>
+          </div>
+        </div>
+
+        <div class="control-section">
+          <div class="section-label">Cấp độ mô phỏng Phân hạch</div>
+          <div class="control-row">
+            <select id="fission-submode" class="select-input">
+              <option value="single">A. Cận cảnh 1 hạt nhân ²³⁵U hấp thụ neutron chậm</option>
+              <option value="reactor">B. Phản ứng dây chuyền & Thanh điều khiển Lò phản ứng</option>
+            </select>
+          </div>
+        </div>
+
+        <div id="fission-single-controls" class="control-section">
+          <div class="section-label">Kích hoạt phân hạch đơn hạt nhân</div>
+          <label class="toggle-row">
+            <input type="checkbox" id="fission-auto" checked />
+            <span>Tự động lặp lại chu trình bắn neutron chậm</span>
+          </label>
+          <button id="btn-fission-fire" class="action-btn">🚀 Bắn 1 Neutron nhiệt vào ²³⁵₉₂U</button>
+        </div>
+
+        <div id="fission-reactor-controls" class="control-section hidden">
+          <div class="section-label">Điều khiển Lò phản ứng hạt nhân 3D</div>
+
+          <div class="control-row">
+            <div class="row-top">
+              <label for="fission-rods">Độ ngập Thanh điều khiển Bo/Cadimi</label>
+              <span class="val-badge"><span id="val-fission-rods">50</span>%</span>
+            </div>
+            <input type="range" id="fission-rods" min="0" max="100" step="2" value="50" />
+            <div class="quick-pills">
+              <button class="mini-pill" data-target="fission-rods" data-val="12">k &gt; 1 (Vượt tới hạn)</button>
+              <button class="mini-pill" data-target="fission-rods" data-val="52">k = 1 (Ổn định)</button>
+              <button class="mini-pill" data-target="fission-rods" data-val="92">k &lt; 1 (Tắt dần)</button>
+            </div>
+          </div>
+
+          <div class="control-row">
+            <div class="row-top">
+              <label for="fission-enrich">Mật độ làm giàu nhiên liệu ²³⁵U</label>
+              <span class="val-badge"><span id="val-fission-enrich">65</span>%</span>
+            </div>
+            <input type="range" id="fission-enrich" min="25" max="95" step="5" value="65" />
+          </div>
+
+          <button id="btn-reactor-trigger" class="action-btn">⚡ Bơm chùm Neutron mồi & Nạp lại nhiên liệu</button>
+        </div>
+      </div>
+
+      <!-- ==================== 5. THERMONUCLEAR FUSION CONTROLS ==================== -->
+      <div id="controls-fusion" class="mode-controls hidden">
+        <div class="derived-banner">
+          <div class="derived-item">
+            <span class="derived-label">Động năng nhiệt trung bình</span>
+            <strong id="fusion-derived-ke">15.5 keV • Vượt rào!</strong>
+          </div>
+          <div class="derived-item">
+            <span class="derived-label">Số phản ứng thành công</span>
+            <strong id="fusion-derived-count">0 lần (+17.6 MeV)</strong>
+          </div>
+        </div>
+
+        <div class="control-section">
+          <div class="section-label">Điều kiện Nhiệt hạch (²₁H + ³₁H → ⁴₂He + ¹₀n)</div>
+
+          <div class="control-row">
+            <div class="row-top">
+              <label for="fusion-temp">Nhiệt độ buồng Plasma (T)</label>
+              <span class="val-badge"><span id="val-fusion-temp">120</span> triệu K</span>
+            </div>
+            <input type="range" id="fusion-temp" min="10" max="220" step="5" value="120" />
+            <div class="quick-pills">
+              <button class="mini-pill" data-target="fusion-temp" data-val="35">35 MK (Bật đẩy Coulomb)</button>
+              <button class="mini-pill" data-target="fusion-temp" data-val="120">120 MK (Nhiệt hạch!)</button>
+            </div>
+          </div>
+
+          <label class="toggle-row">
+            <input type="checkbox" id="fusion-tunneling" />
+            <span>Kể đến Hiệu ứng xuyên hầm lượng tử (Quantum Tunneling)</span>
+          </label>
+
+          <label class="toggle-row">
+            <input type="checkbox" id="fusion-cage" checked />
+            <span>Hiện vòng từ trường giam giữ Plasma Tokamak 3D</span>
+          </label>
+
+          <label class="toggle-row">
+            <input type="checkbox" id="fusion-auto" checked />
+            <span>Phóng liên tục các cặp hạt nhân Deuteri – Triti</span>
+          </label>
+
+          <button id="btn-fusion-launch" class="action-btn">☀️ Phóng cặp hạt nhân ²₁H + ³₁H va chạm</button>
+        </div>
+      </div>
+    </div>
+  </aside>
+
+  <!-- Bottom-Left Integrated HUD: (1) Reaction Equation & Delta E Balancer + (2) Live 2D Physics Chart -->
+  <section id="hud-panel">
+    <div class="hud-header">
+      <div class="hud-tabs">
+        <button class="hud-tab active" data-hudtab="both">Cả hai</button>
+        <button class="hud-tab" data-hudtab="rxn">Phương trình</button>
+        <button class="hud-tab" data-hudtab="chart">Đồ thị 2D</button>
+      </div>
+      <div class="hud-header-right">
+        <span id="hud-energy-pill" class="energy-pill exo">TỎA: +17.60 MeV</span>
+        <button id="btn-collapse-hud" class="hud-collapse-btn" title="Thu gọn / Mở rộng HUD">▾</button>
+      </div>
+    </div>
+
+    <div id="hud-body">
+      <!-- PART A: NUCLEAR REACTION CONSERVATION & ENERGY (DELTA E) BALANCER -->
+      <div id="hud-reaction-box">
+        <div class="rxn-toolbar">
+          <select id="hud-rxn-select" class="rxn-select" title="Chọn phương trình phản ứng hạt nhân">
+            <option value="auto">🔗 Tự động theo thí nghiệm 3D đang mở</option>
+            <option value="fusion-dt">Nhiệt hạch: ²₁H + ³₁H → ⁴₂He + ¹₀n (Tỏa)</option>
+            <option value="fission-u235">Phân hạch: ¹₀n + ²³⁵₉₂U → ¹⁴¹₅₆Ba + ⁹²₃₆Kr + 3¹₀n</option>
+            <option value="rutherford-n14">Thu năng lượng: ⁴₂He + ¹⁴₇N → ¹⁷₈O + ¹₁p (ΔE &lt; 0)</option>
+            <option value="proton-li7">Bắn phá Liti: ¹₁p + ⁷₃Li → 2 ⁴₂He (Tỏa)</option>
+            <option value="decay-po210">Phóng xạ α: ²¹⁰₈₄Po → ²⁰⁶₈₂Pb + ⁴₂He</option>
+            <option value="decay-c14">Phóng xạ β⁻: ¹⁴₆C → ¹⁴₇N + ⁰₋₁e⁻</option>
+            <option value="decay-co60">Phóng xạ β⁻+γ: ⁶⁰₂₇Co → ⁶⁰₂₈Ni + ⁰₋₁e⁻ + γ</option>
+          </select>
+
+          <label class="quiz-toggle" title="Ẩn số khối A và điện tích Z của hạt sản phẩm để tự nhẩm cân bằng">
+            <input type="checkbox" id="hud-quiz-toggle" />
+            <span>❓ Tự tìm hạt X</span>
+          </label>
+        </div>
+
+        <!-- Rendered Nuclear Reaction Formula -->
+        <div id="hud-equation-formula" class="rxn-formula"></div>
+
+        <!-- Interactive Quiz Row (only shown when quiz-toggle is checked) -->
+        <div id="hud-quiz-bar" class="quiz-bar hidden">
+          <span>Điền bảo toàn cho hạt <b>X</b>:</span>
+          <label>A = <input type="number" id="quiz-input-a" class="quiz-num" placeholder="?" /></label>
+          <label>Z = <input type="number" id="quiz-input-z" class="quiz-num" placeholder="?" /></label>
+          <span id="quiz-feedback" class="quiz-feedback">Nhập A, Z để kiểm tra</span>
+        </div>
+
+        <!-- 4 Conservation & Mass-Energy Readout Cells -->
+        <div id="hud-conservation-grid" class="conservation-grid"></div>
+      </div>
+
+      <!-- PART B: LIVE 2D CHART CANVAS -->
+      <div id="hud-chart-box">
+        <div class="chart-title-row">
+          <span id="hud-chart-title">Đồ thị vật lý thời gian thực</span>
+          <span id="hud-chart-sub" class="chart-sub-note"></span>
+        </div>
+        <div class="hud-canvas-wrap">
+          <canvas id="hud-canvas" width="490" height="150"></canvas>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- Local Three.js + OrbitControls -->
+  <script src="../vendor/three.min.js"></script>
+  <script src="../vendor/OrbitControls.js"></script>
+
+  <!-- Modular Application Scripts -->
+  <script src="js/nuclear-data.js"></script>
+  <script src="js/state.js"></script>
+  <script src="js/audio.js"></script>
+  <script src="js/scene-manager.js"></script>
+  <script src="js/sim-rutherford.js"></script>
+  <script src="js/sim-structure.js"></script>
+  <script src="js/sim-radioactivity.js"></script>
+  <script src="js/sim-fission.js"></script>
+  <script src="js/sim-fusion.js"></script>
+  <script src="js/hud-tools.js"></script>
+  <script src="js/ui.js"></script>
+  <script src="js/main.js"></script>
+  <script src="../shared/mobile.js"></script>
+</body>
+</html>

@@ -1,0 +1,460 @@
+﻿<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <title>MagnetLab 3D — Mô Phỏng Từ Trường & Cảm Ứng Điện Từ Lớp 12 (Chương 3)</title>
+  <link rel="manifest" href="../manifest.json" />
+  <link rel="icon" type="image/svg+xml" href="../icon.svg" />
+  <link rel="stylesheet" href="css/styles.css" />
+  <link rel="stylesheet" href="../shared/mobile.css" />
+</head>
+<body>
+  <!-- 3D WebGL Viewport -->
+  <div id="viewport-container">
+    <canvas id="webgl-canvas"></canvas>
+    <div id="labels-layer"></div>
+    <div id="interaction-hint">
+      <span>🖱️ Chuột trái: Xoay 3D</span>
+      <span>•</span>
+      <span>Con lăn: Thu phóng</span>
+      <span>•</span>
+      <span>Kéo trực tiếp <b>Cảm biến B</b> (Tab 1) hoặc <b>Thanh Nam châm</b> (Tab 3)</span>
+    </div>
+  </div>
+
+  <!-- Top Global Bar -->
+  <header id="top-bar">
+    <div class="brand-block">
+      <div class="brand-dot"></div>
+      <div>
+        <div class="brand-title">MagnetLab 3D</div>
+        <div class="brand-sub">Từ trường Vật lý 12</div>
+      </div>
+    </div>
+
+    <!-- 5 Chapter-3 Experiment Tabs -->
+    <nav class="mode-tabs" aria-label="Chọn mô phỏng Từ trường">
+      <button class="mode-tab active" data-mode="spectra" title="Từ phổ & Đường sức từ 3D (Phím 1)">
+        <span>🧭</span><span>Từ phổ</span>
+      </button>
+      <button class="mode-tab" data-mode="force" title="Lực từ F = BIL sinθ & Lực Lorentz 3D (Phím 2)">
+        <span>⚡</span><span>Lực từ</span>
+      </button>
+      <button class="mode-tab" data-mode="induction" title="Cảm ứng điện từ Faraday & Định luật Lenz (Phím 3)">
+        <span>🧲</span><span>Cảm ứng</span>
+      </button>
+      <button class="mode-tab" data-mode="generator" title="Máy phát điện xoay chiều 3D (Phím 4)">
+        <span>🔄</span><span>Máy phát AC</span>
+      </button>
+      <button class="mode-tab" data-mode="transformer" title="Máy biến áp 3D & Truyền tải từ thông (Phím 5)">
+        <span>🔌</span><span>Máy biến áp</span>
+      </button>
+    </nav>
+
+    <!-- Playback & Speed -->
+    <div class="toolbar-group">
+      <button id="btn-play" class="tool-btn primary" title="Chạy / Tạm dừng (Space)">
+        <span id="play-icon">⏸</span>
+        <span id="play-label">Đang chạy</span>
+      </button>
+      <button id="btn-step" class="tool-btn icon-only" title="Nhích từng bước (+1/60s)">⏭</button>
+      <div class="segmented-mini" title="Tốc độ mô phỏng">
+        <button class="speed-btn" data-speed="0.25">0.25x</button>
+        <button class="speed-btn" data-speed="0.5">0.5x</button>
+        <button class="speed-btn active" data-speed="1">1x</button>
+        <button class="speed-btn" data-speed="2">2x</button>
+      </div>
+    </div>
+
+    <!-- Camera Presets & Reset -->
+    <div class="toolbar-group">
+      <div class="segmented-mini" title="Góc nhìn Camera">
+        <button class="cam-btn active" data-cam="perspective">3D Tự do</button>
+        <button class="cam-btn" data-cam="top">Trên xuống</button>
+        <button class="cam-btn" data-cam="front" id="btn-cam-front">Chính diện</button>
+      </div>
+      <button id="btn-reset" class="tool-btn icon-only" title="Đặt lại mặc định (R)">↺</button>
+      <button id="btn-toggle-panel" class="tool-btn icon-only" title="Ẩn/Hiện bảng điều khiển">☰</button>
+    </div>
+  </header>
+
+  <!-- Right Physics Control Panel -->
+  <aside id="control-panel">
+    <div class="panel-header">
+      <h2 id="panel-mode-title">Từ phổ &amp; Đường sức từ 3D</h2>
+      <p id="panel-mode-desc">Khảo sát đường sức từ của nam châm, dòng thẳng, vòng tròn và ống dây</p>
+    </div>
+
+    <div class="preset-section">
+      <div class="section-label">Kịch bản bài học &amp; Thực hành SGK</div>
+      <div id="preset-list" class="preset-chips"></div>
+    </div>
+
+    <div class="panel-scroll">
+      <!-- ==================== 1. MAGNETIC SPECTRA & FIELD LINES CONTROLS ==================== -->
+      <div id="controls-spectra" class="mode-controls">
+        <div class="control-section">
+          <div class="section-label">Chọn nguồn gây ra từ trường</div>
+
+          <div class="control-row">
+            <select id="spec-source" class="select-input">
+              <option value="wire">1. Dòng điện thẳng dài — B = 2·10⁻⁷·I/r</option>
+              <option value="loop">2. Khung dây tròn mang dòng điện — B = 2π·10⁻⁷·NI/R</option>
+              <option value="solenoid">3. Ống dây hình trụ (Solenoid) — B = 4π·10⁻⁷·nI</option>
+              <option value="bar">4. Thanh nam châm thẳng (Cực Bắc N – Nam S)</option>
+              <option value="horseshoe">5. Nam châm chữ U (Từ trường đều giữa 2 cực)</option>
+            </select>
+          </div>
+
+          <div class="control-row">
+            <div class="row-top">
+              <label for="spec-current">Cường độ dòng điện I (hoặc độ mạnh từ)</label>
+              <span class="val-badge"><span id="val-spec-current">6.0</span> A</span>
+            </div>
+            <input type="range" id="spec-current" min="1.0" max="15.0" step="0.5" value="6.0" />
+          </div>
+
+          <div class="control-row" id="spec-turns-wrap">
+            <div class="row-top">
+              <label for="spec-turns">Số vòng dây quấn (N)</label>
+              <span class="val-badge"><span id="val-spec-turns">120</span> vòng</span>
+            </div>
+            <input type="range" id="spec-turns" min="10" max="400" step="10" value="120" />
+          </div>
+
+          <button id="btn-spec-reverse" class="action-btn secondary">🔄 Đảo chiều dòng điện I / Đổi cực N–S</button>
+        </div>
+
+        <div class="control-section">
+          <div class="section-label">Công cụ quan sát &amp; Đo đạc 3D</div>
+          <label class="toggle-row">
+            <input type="checkbox" id="spec-needles" checked />
+            <span>Hiện lưới kim nam châm thử / mạt sắt định hướng 3D</span>
+          </label>
+          <label class="toggle-row">
+            <input type="checkbox" id="spec-probe" checked />
+            <span>Hiện Đầu dò cảm biến từ Tesla M (Kéo thả trên mặt phẳng)</span>
+          </label>
+        </div>
+      </div>
+
+      <!-- ==================== 2. MAGNETIC FORCE & LORENTZ FORCE CONTROLS ==================== -->
+      <div id="controls-force" class="mode-controls hidden">
+        <div class="control-section">
+          <div class="section-label">Chọn đối tượng chịu lực từ</div>
+          <div class="control-row">
+            <select id="force-submode" class="select-input">
+              <option value="wire">A. Đoạn dây mang dòng điện (F = B·I·ℓ·sinθ — Cân từ)</option>
+              <option value="lorentz">B. Hạt điện tích bay trong B (Lực Lorentz — Tròn/Xoắn ốc)</option>
+            </select>
+          </div>
+
+          <div class="control-row">
+            <div class="row-top">
+              <label for="force-b">Cảm ứng từ đều (B)</label>
+              <span class="val-badge"><span id="val-force-b">0.25</span> T</span>
+            </div>
+            <input type="range" id="force-b" min="0.05" max="0.60" step="0.05" value="0.25" />
+          </div>
+
+          <button id="btn-force-rev-b" class="action-btn secondary">↕️ Đảo chiều đường sức từ B (Lên / Xuống)</button>
+        </div>
+
+        <!-- Submode A: Wire in Horseshoe Magnet -->
+        <div id="force-wire-controls" class="control-section">
+          <div class="section-label">Thông số đoạn dây dẫn &amp; Quy tắc bàn tay trái</div>
+
+          <div class="control-row">
+            <div class="row-top">
+              <label for="force-i">Cường độ dòng điện qua dây (I)</label>
+              <span class="val-badge"><span id="val-force-i">4.0</span> A</span>
+            </div>
+            <input type="range" id="force-i" min="0.0" max="8.0" step="0.5" value="4.0" />
+          </div>
+
+          <div class="control-row">
+            <div class="row-top">
+              <label for="force-len">Chiều dài đoạn dây trong từ trường (ℓ)</label>
+              <span class="val-badge"><span id="val-force-len">15</span> cm</span>
+            </div>
+            <input type="range" id="force-len" min="5" max="25" step="1" value="15" />
+          </div>
+
+          <div class="control-row">
+            <div class="row-top">
+              <label for="force-angle">Góc hợp bởi B và dây dẫn (θ)</label>
+              <span class="val-badge"><span id="val-force-angle">90</span>°</span>
+            </div>
+            <input type="range" id="force-angle" min="0" max="180" step="5" value="90" />
+            <div class="quick-pills">
+              <button class="mini-pill" data-target="force-angle" data-val="0">0° (F = 0)</button>
+              <button class="mini-pill" data-target="force-angle" data-val="45">45°</button>
+              <button class="mini-pill" data-target="force-angle" data-val="90">90° (F_max)</button>
+            </div>
+          </div>
+
+          <button id="btn-force-rev-i" class="action-btn">🔄 Đảo chiều dòng điện I chạy trong dây</button>
+        </div>
+
+        <!-- Submode B: Lorentz Charged Particle -->
+        <div id="force-lorentz-controls" class="control-section hidden">
+          <div class="section-label">Hạt mang điện chuyển động trong từ trường B</div>
+
+          <div class="control-row">
+            <div class="row-top"><label for="force-charge">Loại hạt bắn vào vùng từ trường</label></div>
+            <select id="force-charge" class="select-input">
+              <option value="1">Hạt mang điện Dương (+q: Proton / Positron)</option>
+              <option value="-1">Hạt mang điện Âm (−q: Electron)</option>
+              <option value="0">Hạt trung hòa điện (q = 0: Neutron → Đi thẳng)</option>
+            </select>
+          </div>
+
+          <div class="control-row">
+            <div class="row-top">
+              <label for="force-speed">Vận tốc ban đầu (v)</label>
+              <span class="val-badge"><span id="val-force-speed">2.0</span> ×10⁶ m/s</span>
+            </div>
+            <input type="range" id="force-speed" min="0.8" max="4.0" step="0.2" value="2.0" />
+          </div>
+
+          <div class="control-row">
+            <div class="row-top">
+              <label for="force-pitch">Góc bắn hợp với đường sức từ (θ)</label>
+              <span class="val-badge"><span id="val-force-pitch">90</span>°</span>
+            </div>
+            <input type="range" id="force-pitch" min="0" max="90" step="5" value="90" />
+            <div class="quick-pills">
+              <button class="mini-pill" data-target="force-pitch" data-val="90">90° (Tròn)</button>
+              <button class="mini-pill" data-target="force-pitch" data-val="60">60° (Xoắn ốc)</button>
+              <button class="mini-pill" data-target="force-pitch" data-val="0">0° (Thẳng)</button>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- ==================== 3. ELECTROMAGNETIC INDUCTION (FARADAY - LENZ) CONTROLS ==================== -->
+      <div id="controls-induction" class="mode-controls hidden">
+        <div class="control-section">
+          <div class="section-label">Thao tác Nam châm &amp; Cuộn dây nối Điện kế G</div>
+
+          <label class="toggle-row">
+            <input type="checkbox" id="ind-auto" checked />
+            <span>Tự động đẩy/rút nam châm điều hòa (Tắt để tự kéo bằng chuột!)</span>
+          </label>
+
+          <div class="control-row" id="ind-speed-wrap">
+            <div class="row-top">
+              <label for="ind-speed">Tốc độ dịch chuyển nam châm (v)</label>
+              <span class="val-badge"><span id="val-ind-speed">1.4</span>x</span>
+            </div>
+            <input type="range" id="ind-speed" min="0.4" max="3.0" step="0.2" value="1.4" />
+          </div>
+
+          <button id="btn-ind-flip" class="action-btn secondary">🧲 Đổi đầu cực Nam châm hướng vào cuộn dây (N ↔ S)</button>
+        </div>
+
+        <div class="control-section">
+          <div class="section-label">Thông số cuộn dây cảm ứng</div>
+
+          <div class="control-row">
+            <div class="row-top">
+              <label for="ind-turns">Số vòng cuộn dây (N)</label>
+              <span class="val-badge"><span id="val-ind-turns">200</span> vòng</span>
+            </div>
+            <input type="range" id="ind-turns" min="50" max="500" step="25" value="200" />
+          </div>
+
+          <div class="control-row">
+            <div class="row-top">
+              <label for="ind-area">Diện tích mỗi vòng dây (S)</label>
+              <span class="val-badge"><span id="val-ind-area">25</span> cm²</span>
+            </div>
+            <input type="range" id="ind-area" min="10" max="60" step="5" value="25" />
+          </div>
+
+          <div class="control-row">
+            <div class="row-top">
+              <label for="ind-b0">Độ mạnh từ trường nam châm (B₀)</label>
+              <span class="val-badge"><span id="val-ind-b0">0.40</span> T</span>
+            </div>
+            <input type="range" id="ind-b0" min="0.15" max="0.80" step="0.05" value="0.40" />
+          </div>
+
+          <label class="toggle-row">
+            <input type="checkbox" id="ind-lenz-vec" checked />
+            <span>Hiện vectơ từ trường gốc B₀ và từ trường cảm ứng B_c (Lenz)</span>
+          </label>
+        </div>
+      </div>
+
+      <!-- ==================== 4. AC GENERATOR CONTROLS ==================== -->
+      <div id="controls-generator" class="mode-controls hidden">
+        <div class="control-section">
+          <div class="section-label">Thông số Máy phát điện xoay chiều 3D</div>
+
+          <div class="control-row">
+            <div class="row-top">
+              <label for="gen-freq">Tần số quay của khung dây (f)</label>
+              <span class="val-badge"><span id="val-gen-freq">1.0</span> Hz</span>
+            </div>
+            <input type="range" id="gen-freq" min="0.2" max="3.0" step="0.1" value="1.0" />
+          </div>
+
+          <div class="control-row">
+            <div class="row-top">
+              <label for="gen-turns">Số vòng khung dây (N)</label>
+              <span class="val-badge"><span id="val-gen-turns">100</span> vòng</span>
+            </div>
+            <input type="range" id="gen-turns" min="20" max="300" step="10" value="100" />
+          </div>
+
+          <div class="control-row">
+            <div class="row-top">
+              <label for="gen-area">Diện tích khung dây (S)</label>
+              <span class="val-badge"><span id="val-gen-area">40</span> cm²</span>
+            </div>
+            <input type="range" id="gen-area" min="15" max="80" step="5" value="40" />
+          </div>
+
+          <div class="control-row">
+            <div class="row-top">
+              <label for="gen-b">Cảm ứng từ giữa 2 cực nam châm (B)</label>
+              <span class="val-badge"><span id="val-gen-b">0.50</span> T</span>
+            </div>
+            <input type="range" id="gen-b" min="0.10" max="1.00" step="0.05" value="0.50" />
+          </div>
+
+          <div class="control-row">
+            <div class="row-top">
+              <label for="gen-r">Điện trở mạch ngoài (R)</label>
+              <span class="val-badge"><span id="val-gen-r">10</span> Ω</span>
+            </div>
+            <input type="range" id="gen-r" min="2" max="50" step="2" value="10" />
+          </div>
+
+          <label class="toggle-row">
+            <input type="checkbox" id="gen-normal" checked />
+            <span>Hiện vectơ pháp tuyến n quay cùng mặt phẳng khung</span>
+          </label>
+        </div>
+      </div>
+
+      <!-- ==================== 5. TRANSFORMER CONTROLS ==================== -->
+      <div id="controls-transformer" class="mode-controls hidden">
+        <div class="control-section">
+          <div class="section-label">Nguồn điện sơ cấp &amp; Thực nghiệm AC vs DC</div>
+
+          <div class="control-row">
+            <select id="tr-source-mode" class="select-input">
+              <option value="ac">Nguồn điện Xoay chiều (AC — Từ thông biến thiên)</option>
+              <option value="dc">Nguồn điện Một chiều (Pin DC — Kiểm chứng U₂ = 0!)</option>
+            </select>
+          </div>
+
+          <button id="btn-tr-dc-switch" class="action-btn hidden">⚡ Đóng / Ngắt khóa K mạch DC (Xem xung cảm ứng)</button>
+
+          <div class="control-row">
+            <div class="row-top">
+              <label for="tr-u1">Điện áp đầu vào sơ cấp (U₁)</label>
+              <span class="val-badge"><span id="val-tr-u1">220</span> V</span>
+            </div>
+            <input type="range" id="tr-u1" min="20" max="240" step="10" value="220" />
+          </div>
+        </div>
+
+        <div class="control-section">
+          <div class="section-label">Tỉ số vòng dây cuộn Sơ cấp (N₁) &amp; Thứ cấp (N₂)</div>
+
+          <div class="control-row">
+            <div class="row-top">
+              <label for="tr-n1">Số vòng cuộn Sơ cấp (N₁)</label>
+              <span class="val-badge"><span id="val-tr-n1">400</span> vòng</span>
+            </div>
+            <input type="range" id="tr-n1" min="100" max="1000" step="50" value="400" />
+          </div>
+
+          <div class="control-row">
+            <div class="row-top">
+              <label for="tr-n2">Số vòng cuộn Thứ cấp (N₂)</label>
+              <span class="val-badge"><span id="val-tr-n2">200</span> vòng</span>
+            </div>
+            <input type="range" id="tr-n2" min="100" max="1000" step="50" value="200" />
+          </div>
+
+          <div class="control-row">
+            <div class="row-top">
+              <label for="tr-r">Điện trở tải tiêu thụ (R)</label>
+              <span class="val-badge"><span id="val-tr-r">55</span> Ω</span>
+            </div>
+            <input type="range" id="tr-r" min="15" max="150" step="5" value="55" />
+          </div>
+        </div>
+      </div>
+    </div>
+  </aside>
+
+  <!-- Bottom-Left Integrated HUD: (1) Live Formula Substitution & Rule Quiz + (2) Live 2D Waveform/Vector Chart -->
+  <section id="hud-panel">
+    <div class="hud-header">
+      <div class="hud-tabs">
+        <button class="hud-tab active" data-hudtab="both">Cả hai</button>
+        <button class="hud-tab" data-hudtab="formula">Công thức</button>
+        <button class="hud-tab" data-hudtab="chart">Đồ thị 2D</button>
+      </div>
+      <div class="hud-header-right">
+        <label class="quiz-pill-toggle" title="Câu hỏi kiểm tra nhanh quy tắc bàn tay trái / nắm tay phải / Lenz">
+          <input type="checkbox" id="hud-quiz-toggle" />
+          <span>❓ Đố quy tắc</span>
+        </label>
+        <span id="hud-result-pill" class="result-pill">B_M = 20.0 μT</span>
+        <button id="btn-collapse-hud" class="hud-collapse-btn" title="Thu gọn / Mở rộng HUD">▾</button>
+      </div>
+    </div>
+
+    <div id="hud-body">
+      <!-- PART A: DYNAMIC FORMULA SUBSTITUTION & DIRECTION QUIZ -->
+      <div id="hud-formula-box">
+        <div id="hud-formula-line" class="formula-line"></div>
+
+        <!-- Interactive Physics Rule Quiz Box (toggled by #hud-quiz-toggle) -->
+        <div id="hud-quiz-box" class="quiz-card hidden">
+          <div id="hud-quiz-question" class="quiz-q"></div>
+          <div id="hud-quiz-options" class="quiz-opts"></div>
+          <div id="hud-quiz-status" class="quiz-status"></div>
+        </div>
+
+        <div id="hud-metrics-grid" class="metrics-grid"></div>
+      </div>
+
+      <!-- PART B: LIVE 2D CHART CANVAS -->
+      <div id="hud-chart-box">
+        <div class="chart-title-row">
+          <span id="hud-chart-title">Đồ thị trực quan thời gian thực</span>
+          <span id="hud-chart-sub" class="chart-sub-note"></span>
+        </div>
+        <div class="hud-canvas-wrap">
+          <canvas id="hud-canvas" width="495" height="142"></canvas>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- Local Three.js + OrbitControls -->
+  <script src="../vendor/three.min.js"></script>
+  <script src="../vendor/OrbitControls.js"></script>
+
+  <!-- Modular Application Scripts -->
+  <script src="js/state.js"></script>
+  <script src="js/scene-manager.js"></script>
+  <script src="js/sim-spectra.js"></script>
+  <script src="js/sim-force.js"></script>
+  <script src="js/sim-induction.js"></script>
+  <script src="js/sim-generator.js"></script>
+  <script src="js/sim-transformer.js"></script>
+  <script src="js/hud-tools.js"></script>
+  <script src="js/ui.js"></script>
+  <script src="js/main.js"></script>
+  <script src="../shared/mobile.js"></script>
+</body>
+</html>
